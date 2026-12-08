@@ -1,4 +1,4 @@
-/* Sky Voyage - a pirate-adventure weather app for the United States.
+/* Sky Voyage - a sky-island weather app for the United States.
  * Data: National Weather Service (api.weather.gov), Zippopotam.us (ZIP lookup),
  * Open-Meteo geocoding (city search). All free, no API keys.
  */
@@ -23,29 +23,13 @@
   };
   const STATE_ABBR = Object.fromEntries(Object.entries(STATES).map(([k, v]) => [v.toLowerCase(), k]));
 
-  // Famous ports always shown on the map.
-  const PORTS = [
-    { name: "Seattle", state: "WA", lat: 47.61, lon: -122.33 },
-    { name: "San Francisco", state: "CA", lat: 37.77, lon: -122.42 },
+  const QUICK_PICKS = [
+    { name: "New York", state: "NY", lat: 40.71, lon: -74.01 },
     { name: "Los Angeles", state: "CA", lat: 34.05, lon: -118.24 },
-    { name: "Denver", state: "CO", lat: 39.74, lon: -104.99 },
-    { name: "Houston", state: "TX", lat: 29.76, lon: -95.37 },
     { name: "Chicago", state: "IL", lat: 41.88, lon: -87.63 },
     { name: "Miami", state: "FL", lat: 25.76, lon: -80.19 },
-    { name: "New York", state: "NY", lat: 40.71, lon: -74.01 },
-  ];
-
-  // Rough outline of the lower 48 states (lon, lat), drawn cartoon-style.
-  const OUTLINE = [
-    [-124.7, 48.4], [-123, 49], [-95.2, 49], [-94.8, 49.4], [-89.6, 48], [-84.8, 46.6], [-82.5, 45.3],
-    [-82.4, 43], [-79, 43.3], [-76.4, 44.2], [-75, 45], [-71.5, 45], [-70, 46.7], [-69.2, 47.4],
-    [-67.8, 47.1], [-67, 45], [-70.2, 43.6], [-70.6, 42.6], [-69.9, 41.7], [-71.4, 41.4], [-74, 40.6],
-    [-74.9, 38.9], [-75.5, 38.4], [-76, 37], [-75.5, 35.3], [-77.9, 33.9], [-79.2, 33.2], [-81, 32],
-    [-81.4, 30.7], [-80.1, 27], [-80.4, 25.2], [-81.8, 25.9], [-82.7, 27.8], [-83.2, 29.5],
-    [-84.5, 30], [-86.5, 30.4], [-89.6, 30.2], [-89.2, 29.2], [-91.5, 29.5], [-94, 29.6], [-97.2, 27.8],
-    [-97.4, 25.9], [-99.5, 27.6], [-101.4, 29.8], [-103.2, 29], [-104.5, 29.8], [-106.5, 31.8],
-    [-108.2, 31.3], [-111, 31.3], [-114.8, 32.5], [-117.1, 32.5], [-118.5, 34], [-120.6, 34.6],
-    [-122.4, 37.2], [-123.8, 39.8], [-124.2, 42], [-124, 46.3],
+    { name: "Denver", state: "CO", lat: 39.74, lon: -104.99 },
+    { name: "Seattle", state: "WA", lat: 47.61, lon: -122.33 },
   ];
 
   // ---------- helpers ----------
@@ -61,22 +45,19 @@
     data: null,
   };
 
-  function project(lat, lon) {
-    // Alaska and Hawaii get little inset islands in the bottom-left corner.
-    if (lat > 51 && lon < -129) return { x: 70, y: 470, inset: "AK" };
-    if (lat < 23 && lon < -150) return { x: 190, y: 505, inset: "HI" };
-    const S = 20;
-    return { x: (lon + 126.5) * 0.79 * S + 10, y: (50.8 - lat) * S + 6 };
-  }
-
   const toUnit = (f) => (state.unit === "F" ? Math.round(f) : Math.round(((f - 32) * 5) / 9));
   const deg = (f) => (f == null ? "--" : `${toUnit(f)}°`);
-  const tempF = (p) => (p.temperatureUnit === "C" ? (p.temperature * 9) / 5 + 32 : p.temperature);
+  const cToF = (c) => (c * 9) / 5 + 32;
+  const tempF = (p) => (p.temperatureUnit === "C" ? cToF(p.temperature) : p.temperature);
   const pop = (p) => p?.probabilityOfPrecipitation?.value ?? 0;
   const windMph = (p) => Math.max(0, ...(String(p?.windSpeed || "").match(/\d+/g) || [0]).map(Number));
+  const placeLabel = (p) => (p.state ? `${p.name}, ${p.state}` : p.name);
+  const placeKey = (p) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 
-  function placeLabel(p) { return p.state ? `${p.name}, ${p.state}` : p.name; }
-  function placeKey(p) { return `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`; }
+  function fmtTime(iso, opts) {
+    try { return new Date(iso).toLocaleString([], { ...opts, timeZone: state.data?.timeZone }); }
+    catch { return new Date(iso).toLocaleString([], opts); }
+  }
 
   function showToast(msg) {
     const t = $("toast");
@@ -86,10 +67,10 @@
     showToast._t = setTimeout(() => (t.hidden = true), 4500);
   }
 
-  function setLoading(on) { $("loading").hidden = !on; }
+  const setLoading = (on) => { $("loading").hidden = !on; };
 
-  async function getJSON(url, opts = {}) {
-    const res = await fetch(url, { headers: { Accept: "application/geo+json, application/json" }, ...opts });
+  async function getJSON(url) {
+    const res = await fetch(url, { headers: { Accept: "application/geo+json, application/json" } });
     if (!res.ok) {
       const err = new Error(`Request failed (${res.status})`);
       err.status = res.status;
@@ -98,7 +79,7 @@
     return res.json();
   }
 
-  // ---------- weather words -> icons, moods, gull lines ----------
+  // ---------- weather words -> icons and moods ----------
   function classify(text, isDay = true) {
     const t = (text || "").toLowerCase();
     if (/thunder|t-storm|tstorm/.test(t)) return "storm";
@@ -123,55 +104,25 @@
     return isDay ? "☀️" : "🌙";
   }
 
-  const GULL_LINES = {
-    sunny: [
-      "Clear skies and calm seas, Captain! Perfect day to hunt for treasure!",
-      "The sun's shinin' like a chest full o' gold. Full sail ahead!",
-    ],
-    cloudy: [
-      "Clouds are rollin' in, Captain. Nothin' scary, just a gray sail day.",
-      "The sky's wearin' its gloomy coat, but the voyage goes on!",
-    ],
-    rain: [
-      "Rain on the horizon! Grab yer slicker and keep the powder dry!",
-      "Squawk! The heavens are spittin'. Umbrellas up, crew!",
-    ],
-    storm: [
-      "Storm's brewin', Captain! Batten down the hatches!",
-      "Thunder like cannon fire! Best stay in port 'til it passes!",
-    ],
-    snow: [
-      "Ice on the riggin'! Bundle up, or ye'll freeze like a fish stick!",
-      "Snow, Captain! Time for cocoa below deck.",
-    ],
-    fog: [
-      "Can't see past the bowsprit! Sail slow and watch for rocks.",
-      "Thick fog, Captain. Perfect weather for a sea monster to sneak up...",
-    ],
-    night: [
-      "The stars are out, Captain. Good night for navigatin'!",
-      "Moon's up and the sea is quiet. Rest easy, crew.",
-    ],
-  };
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-
-  function captainsLog(today, now) {
+  // A short, friendly summary with the most useful tip for today.
+  function skyReport(today, now, alerts) {
     const tips = [];
+    if (alerts.length) tips.push(`${alerts.length === 1 ? "There's a weather alert" : `There are ${alerts.length} weather alerts`} for this area. See the details below.`);
     const hi = today?.hi, lo = today?.lo;
     const maxPop = Math.max(pop(today?.dayP), pop(today?.nightP), pop(now));
     const wind = Math.max(windMph(today?.dayP), windMph(now));
     const words = `${today?.dayP?.shortForecast || ""} ${now?.shortForecast || ""}`;
-    if (/thunder/i.test(words)) tips.push("Thunderstorms possible. When thunder roars, head indoors!");
-    if (maxPop >= 50) tips.push(`${maxPop}% chance of rain. Pack yer umbrella, matey.`);
-    else if (maxPop >= 25) tips.push(`A ${maxPop}% chance of showers. Keep a rain jacket handy.`);
-    if (/snow/i.test(words)) tips.push("Snow in the forecast. Drive slow and wear yer warmest boots.");
-    if (hi != null && hi >= 95) tips.push("Scorchin' heat! Drink plenty o' water and find some shade.");
-    else if (hi != null && hi >= 85 && classify(words) === "sunny") tips.push("Hot and sunny. Slather on the sunscreen!");
-    else if (classify(words) === "sunny") tips.push("Sunny skies. Sunglasses and sunscreen, Captain!");
-    if (lo != null && lo <= 32) tips.push("Freezin' tonight. Bring the plants and pets inside.");
-    else if (lo != null && lo <= 45) tips.push("Chilly night ahead. Grab a jacket.");
-    if (wind >= 25) tips.push(`Winds up to ${wind} mph! Hold onto yer hat.`);
-    if (!tips.length) tips.push("Fair winds today. A fine day for any adventure!");
+    if (/thunder/i.test(words)) tips.push("Thunderstorms are possible, so head indoors if you hear thunder.");
+    if (maxPop >= 50) tips.push(`${maxPop}% chance of rain today. Bring an umbrella.`);
+    else if (maxPop >= 25) tips.push(`A ${maxPop}% chance of showers. A light rain jacket wouldn't hurt.`);
+    if (/snow/i.test(words)) tips.push("Snow is in the forecast. Bundle up and travel carefully.");
+    if (hi != null && hi >= 95) tips.push("It'll be very hot. Drink plenty of water and find some shade.");
+    else if (hi != null && hi >= 82 && classify(words) === "sunny") tips.push("Warm and sunny. Don't forget sunscreen.");
+    else if (classify(words) === "sunny" && !tips.length) tips.push("Clear skies all around. A great day to be outside.");
+    if (lo != null && lo <= 32) tips.push("Below freezing tonight, so bring pets and plants inside.");
+    else if (lo != null && lo <= 45) tips.push("Chilly tonight. Grab a jacket.");
+    if (wind >= 25) tips.push(`Gusty winds up to ${wind} mph.`);
+    if (!tips.length) tips.push("Calm, easygoing weather today. Smooth sailing through the skies.");
     return tips.slice(0, 2).join(" ");
   }
 
@@ -213,8 +164,8 @@
     try {
       points = await getJSON(`${NWS}/points/${lat},${lon}`);
     } catch (e) {
-      if (e.status === 404) throw new Error("Arr, that port be outside US waters. Try a US city or ZIP!");
-      throw new Error("The National Weather Service didn't answer. Try again in a moment, Captain.");
+      if (e.status === 404) throw new Error("That spot is outside the US. Try a US city or ZIP code.");
+      throw new Error("The National Weather Service did not respond. Please try again in a moment.");
     }
     const pr = points.properties;
     const [forecast, hourly, alerts] = await Promise.all([
@@ -222,7 +173,7 @@
       getJSON(pr.forecastHourly).catch(() => null),
       getJSON(`${NWS}/alerts/active?point=${lat},${lon}`).catch(() => ({ features: [] })),
     ]);
-    if (!forecast && !hourly) throw new Error("The forecast scroll got soaked. Try again in a moment, Captain.");
+    if (!forecast && !hourly) throw new Error("The forecast could not be loaded. Please try again in a moment.");
     const rel = pr.relativeLocation?.properties;
     return {
       city: rel?.city, state: rel?.state, timeZone: pr.timeZone,
@@ -248,75 +199,35 @@
     return days.slice(0, 7);
   }
 
+
   // ---------- rendering ----------
-  function renderMapBase() {
-    const pts = OUTLINE.map(([lon, lat]) => project(lat, lon));
-    const d = "M" + pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" L") + " Z";
-    const land = $("land");
-    land.setAttribute("d", d);
-    const beach = land.cloneNode();
-    beach.removeAttribute("id");
-    beach.setAttribute("class", "land-beach");
-    land.parentNode.insertBefore(beach, land);
+  function renderUnit() {
+    document.querySelectorAll(".unit-btn").forEach((b) => b.classList.toggle("active", b.dataset.unit === state.unit));
   }
 
-  function renderIslands() {
-    const g = $("islands");
-    const all = new Map();
-    PORTS.forEach((p) => all.set(placeKey(p), { ...p, kind: "port" }));
-    state.favorites.forEach((p) => all.set(placeKey(p), { ...p, kind: "fav" }));
-    if (state.place) all.set(placeKey(state.place), { ...state.place, kind: "current" });
-
-    const activeKey = state.place && placeKey(state.place);
-    g.innerHTML = "";
-    for (const p of all.values()) {
-      const { x, y } = project(p.lat, p.lon);
-      const isActive = placeKey(p) === activeKey;
-      const el = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      el.setAttribute("class", `island${isActive ? " active" : ""}`);
-      el.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-      el.setAttribute("tabindex", "0");
-      el.setAttribute("role", "button");
-      el.setAttribute("aria-label", `Sail to ${placeLabel(p)}`);
-      const flag = p.kind === "fav" || (isActive && isFavorite(p)) ? "💰" : "🌴";
-      el.innerHTML = `
-        <circle class="base" r="${isActive ? 15 : 11}" />
-        <text class="palm" x="-10" y="-6">${flag}</text>
-        <text class="label" x="14" y="6">${esc(p.name)}</text>`;
-      const go = () => sailTo(p);
-      el.addEventListener("click", go);
-      el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
-      g.appendChild(el);
-    }
-  }
-
-  function moveShip(place) {
-    const { x, y } = project(place.lat, place.lon);
-    // Park the ship just off the island's coast.
-    $("ship").setAttribute("style", `transform: translate(${(x - 30).toFixed(1)}px, ${(y + 4).toFixed(1)}px)`);
-  }
-
-  function renderBounties(alerts) {
-    const box = $("bounties");
+  function renderAlerts(alerts) {
+    const box = $("alerts");
     if (!alerts.length) { box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
-    box.innerHTML = alerts.slice(0, 4).map((a) => {
+    box.innerHTML = alerts.slice(0, 5).map((a) => {
       const p = a.properties;
       const until = p.ends || p.expires;
-      const untilTxt = until ? new Date(until).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+      const untilTxt = until ? `until ${fmtTime(until, { weekday: "short", hour: "numeric", minute: "2-digit" })}` : "";
+      const sev = (p.severity || "").toLowerCase();
       return `
-        <article class="bounty">
-          <p class="wanted">WANTED</p>
-          <div class="event">${esc(p.event)}</div>
-          <div class="sev">Danger level: ${esc(p.severity || "Unknown")}</div>
-          ${untilTxt ? `<div class="until">On the loose until ${esc(untilTxt)}</div>` : ""}
-          <details>
-            <summary>Read the full notice</summary>
-            <p><b>${esc(p.headline || "")}</b></p>
+        <details class="alert ${esc(sev)}">
+          <summary>
+            <span aria-hidden="true">⚠️</span>
+            <span class="a-title">${esc(p.event)}</span>
+            <span class="a-until">${esc(untilTxt)}</span>
+            <span class="a-more">Details ▾</span>
+          </summary>
+          <div class="a-body">
+            ${p.headline ? `<p><b>${esc(p.headline)}</b></p>` : ""}
             <p>${esc(p.description || "").replace(/\n/g, "<br>")}</p>
             ${p.instruction ? `<p><b>What to do:</b> ${esc(p.instruction).replace(/\n/g, "<br>")}</p>` : ""}
-          </details>
-        </article>`;
+          </div>
+        </details>`;
     }).join("");
   }
 
@@ -327,128 +238,125 @@
     const days = groupDays(data.daily);
     const today = days[0];
     const isDay = now?.isDaytime ?? true;
+
     let mood = classify(now?.shortForecast, isDay);
-    const hour = new Date().getHours();
-    if (mood === "sunny" && (hour >= 17 && hour <= 19)) mood = "sunset";
+    const localHour = Number(fmtTime(new Date().toISOString(), { hour: "numeric", hour12: false }));
+    if (mood === "sunny" && localHour >= 17 && localHour <= 19) mood = "sunset";
     document.body.dataset.mood = mood;
 
-    $("now").hidden = false;
+    $("welcome").hidden = true;
+    ["hero", "details"].forEach((id) => ($(id).hidden = false));
+
     $("placeName").textContent = placeLabel(place);
-    $("updated").textContent = data.updated
-      ? `Scroll updated ${new Date(data.updated).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}`
-      : "";
+    $("localTime").textContent = fmtTime(new Date().toISOString(), { weekday: "long", hour: "numeric", minute: "2-digit" }) + " local time";
     $("nowIcon").textContent = icon(now?.shortForecast, isDay);
     $("nowTemp").textContent = now ? deg(tempF(now)) : "--°";
     $("nowDesc").textContent = now?.shortForecast || "";
-    $("nowWind").textContent = now?.windSpeed ? `${now.windDirection || ""} ${now.windSpeed}`.trim() : "--";
+    const hl = [];
+    if (today?.hi != null) hl.push(`High <b>${deg(today.hi)}</b>`);
+    if (today?.lo != null) hl.push(`Low <b>${deg(today.lo)}</b>`);
+    $("nowHiLo").innerHTML = hl.join(" &nbsp;·&nbsp; ");
+    $("skyReport").textContent = skyReport(today, now, data.alerts);
+
+    $("nowWind").textContent = now?.windSpeed ? `${now.windSpeed} ${now.windDirection || ""}`.trim() : "--";
     const hum = now?.relativeHumidity?.value;
     $("nowHum").textContent = hum != null ? `${Math.round(hum)}%` : "--";
     $("nowPop").textContent = `${pop(now)}%`;
-    $("nowHiLo").textContent = today
-      ? [today.hi != null ? `H ${deg(today.hi)}` : null, today.lo != null ? `L ${deg(today.lo)}` : null].filter(Boolean).join(" / ")
-      : "--";
-    $("captainsLog").textContent = captainsLog(today, now);
-    $("gullSays").textContent = data.alerts.length
-      ? `Squawk! ${data.alerts.length === 1 ? "A bounty notice is" : `${data.alerts.length} bounty notices are`} posted for these waters, Captain! Read 'em careful.`
-      : pick(GULL_LINES[mood === "sunset" ? "sunny" : mood]);
+    const dew = now?.dewpoint?.value;
+    $("nowDew").textContent = dew != null ? deg(cToF(dew)) : "--";
 
     updateFavButton();
-    renderBounties(data.alerts);
+    renderAlerts(data.alerts);
 
     // Hourly
     const hours = data.hourly.slice(0, 24);
     $("hourlyCard").hidden = !hours.length;
-    $("hourly").innerHTML = hours.map((h, i) => {
-      const t = i === 0 ? "Now" : new Date(h.startTime).toLocaleTimeString([], { hour: "numeric" });
-      return `<div class="hour">
-        <div class="t">${esc(t)}</div>
-        <div class="i" title="${esc(h.shortForecast)}">${icon(h.shortForecast, h.isDaytime)}</div>
-        <div class="d">${deg(tempF(h))}</div>
-        <div class="p">${pop(h) ? `💧${pop(h)}%` : "&nbsp;"}</div>
-      </div>`;
-    }).join("");
+    $("hourly").innerHTML = hours.map((h, i) => `
+      <div class="hour${i === 0 ? " now-hour" : ""}">
+        <span class="h-time">${i === 0 ? "Now" : esc(fmtTime(h.startTime, { hour: "numeric" }))}</span>
+        <span class="h-icon" title="${esc(h.shortForecast)}">${icon(h.shortForecast, h.isDaytime)}</span>
+        <span class="h-temp">${deg(tempF(h))}</span>
+        <span class="h-pop">${pop(h) >= 10 ? `💧${pop(h)}%` : ""}</span>
+      </div>`).join("");
 
-    // Daily
+    // Daily, with a temperature range bar scaled to the whole week
+    const temps = days.flatMap((d) => [d.hi, d.lo]).filter((t) => t != null);
+    const wMin = Math.min(...temps), wMax = Math.max(...temps), span = Math.max(1, wMax - wMin);
     $("dailyCard").hidden = !days.length;
-    $("daily").innerHTML = days.map((d) => {
+    $("daily").innerHTML = days.map((d, i) => {
       const p = d.dayP || d.nightP;
       const rain = Math.max(pop(d.dayP), pop(d.nightP));
-      return `<div class="day">
-        <div class="name">${esc(d.name)}</div>
-        <div class="i">${icon(p.shortForecast, !!d.dayP)}</div>
-        <div class="s">${esc(p.shortForecast)}${rain ? `<small>💧 ${rain}% chance</small>` : ""}</div>
-        <div class="hl">${d.hi != null ? `<span class="hi">${deg(d.hi)}</span>` : ""}${d.lo != null ? `<span class="lo">${deg(d.lo)}</span>` : ""}</div>
-      </div>`;
+      const lo = d.lo ?? d.hi, hi = d.hi ?? d.lo;
+      const left = ((lo - wMin) / span) * 100, width = Math.max(4, ((hi - lo) / span) * 100);
+      const name = i === 0 && d.dayP ? "Today" : d.name.replace(" Night", "").replace("This Afternoon", "Today");
+      return `
+        <div class="day">
+          <span class="day-name">${esc(name)}</span>
+          <span class="day-icon" title="${esc(p.shortForecast)}">${icon(p.shortForecast, !!d.dayP)}</span>
+          <span class="day-desc">${esc(p.shortForecast)}</span>
+          <span class="day-pop">${rain >= 10 ? `💧${rain}%` : ""}</span>
+          <span class="day-lo">${d.lo != null ? deg(d.lo) : "–"}</span>
+          <span class="bar"><span style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></span></span>
+          <span class="day-hi">${d.hi != null ? deg(d.hi) : "–"}</span>
+        </div>`;
     }).join("");
   }
 
-  // ---------- favorites ----------
-  function isFavorite(p) { return state.favorites.some((f) => placeKey(f) === placeKey(p)); }
+  // ---------- saved places ----------
+  const isFavorite = (p) => state.favorites.some((f) => placeKey(f) === placeKey(p));
 
   function updateFavButton() {
     const fav = state.place && isFavorite(state.place);
-    $("fav").textContent = fav ? "💰 Buried!" : "🗺️ Bury on Map";
-    $("fav").title = fav ? "Remove from Treasure Map" : "Add to Treasure Map";
+    $("fav").textContent = fav ? "★ Saved" : "☆ Save";
+    $("fav").setAttribute("aria-pressed", String(!!fav));
   }
 
   function toggleFavorite() {
     const p = state.place;
     if (!p) return;
-    if (isFavorite(p)) {
-      state.favorites = state.favorites.filter((f) => placeKey(f) !== placeKey(p));
-    } else {
-      state.favorites.push({ name: p.name, state: p.state, lat: p.lat, lon: p.lon });
-      showToastGold(`${placeLabel(p)} buried on yer Treasure Map!`);
-    }
+    if (isFavorite(p)) state.favorites = state.favorites.filter((f) => placeKey(f) !== placeKey(p));
+    else state.favorites.push({ name: p.name, state: p.state, lat: p.lat, lon: p.lon });
     save(STORE_FAVS, state.favorites);
     updateFavButton();
-    renderFavorites();
-    renderIslands();
+    renderSaved();
   }
 
-  function showToastGold(msg) {
-    showToast(msg);
-    $("toast").style.background = "var(--gold)";
-    $("toast").style.color = "var(--ink)";
-    setTimeout(() => { $("toast").style.background = ""; $("toast").style.color = ""; }, 4600);
-  }
-
-  function renderFavorites() {
-    const list = $("favList");
-    $("favEmpty").hidden = state.favorites.length > 0;
-    list.innerHTML = "";
-    state.favorites.forEach((f, i) => {
-      const chip = document.createElement("div");
-      chip.className = "fav";
-      chip.innerHTML = `<button class="go">💰 ${esc(placeLabel(f))}</button><button class="x" aria-label="Remove ${esc(placeLabel(f))}">✖</button>`;
-      chip.querySelector(".go").addEventListener("click", () => sailTo(f));
-      chip.querySelector(".x").addEventListener("click", () => {
-        state.favorites.splice(i, 1);
-        save(STORE_FAVS, state.favorites);
-        renderFavorites();
-        renderIslands();
-        updateFavButton();
-      });
-      list.appendChild(chip);
+  function makeChip(p, onRemove) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.innerHTML = `☁️ ${esc(placeLabel(p))}${onRemove ? ` <span class="x" role="button" aria-label="Remove ${esc(placeLabel(p))}">✕</span>` : ""}`;
+    chip.addEventListener("click", (e) => {
+      if (e.target.classList.contains("x")) { e.stopPropagation(); onRemove(); return; }
+      sailTo(p);
     });
+    return chip;
+  }
+
+  function renderSaved() {
+    $("saved").hidden = state.favorites.length === 0;
+    const list = $("savedList");
+    list.innerHTML = "";
+    state.favorites.forEach((f, i) => list.appendChild(makeChip(f, () => {
+      state.favorites.splice(i, 1);
+      save(STORE_FAVS, state.favorites);
+      renderSaved();
+      updateFavButton();
+    })));
   }
 
   // ---------- actions ----------
   async function sailTo(place) {
     setLoading(true);
-    $("mapCaption").textContent = `Settin' course for ${placeLabel(place)}...`;
     try {
       const data = await fetchWeather(place);
       state.place = { name: place.name || data.city, state: place.state || data.state, lat: place.lat, lon: place.lon };
       state.data = data;
       save(STORE_LAST, state.place);
-      renderIslands();
-      moveShip(state.place);
       renderWeather();
-      $("mapCaption").textContent = `Anchored at ${placeLabel(state.place)} ⚓`;
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
       showToast(e.message);
-      $("mapCaption").textContent = state.place ? `Anchored at ${placeLabel(state.place)} ⚓` : "Pick a port to begin yer voyage!";
     } finally {
       setLoading(false);
     }
@@ -460,7 +368,7 @@
     results.forEach((r) => {
       const li = document.createElement("li");
       li.tabIndex = 0;
-      li.textContent = `🏝️ ${placeLabel(r)}`;
+      li.textContent = placeLabel(r);
       const choose = () => { ul.hidden = true; $("query").value = placeLabel(r); sailTo(r); };
       li.addEventListener("click", choose);
       li.addEventListener("keydown", (e) => { if (e.key === "Enter") choose(); });
@@ -473,11 +381,11 @@
     e.preventDefault();
     const q = $("query").value.trim();
     if (!q) return;
+    setLoading(true);
     try {
-      setLoading(true);
       const results = await geocode(q);
       setLoading(false);
-      if (!results.length) return showToast("No such port on our charts! Try a US ZIP or \"City, ST\".");
+      if (!results.length) return showToast("Couldn't find that place. Try a US ZIP code or \"City, ST\".");
       if (results.length === 1 || q.includes(",") || /^\d{5}/.test(q)) {
         $("suggestions").hidden = true;
         return sailTo(results[0]);
@@ -485,45 +393,38 @@
       showSuggestions(results);
     } catch {
       setLoading(false);
-      showToast("The lookout couldn't find that. Check yer connection and try again.");
+      showToast("Search isn't responding. Check your connection and try again.");
     }
   }
 
   function onLocate() {
-    if (!navigator.geolocation) return showToast("Yer device has no compass (location not supported).");
+    if (!navigator.geolocation) return showToast("Location isn't supported on this device.");
     setLoading(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLoading(false);
-        sailTo({ name: "", state: "", lat: pos.coords.latitude, lon: pos.coords.longitude });
-      },
-      () => { setLoading(false); showToast("Couldn't get yer location. Try a ZIP or city instead."); },
+      (pos) => { setLoading(false); sailTo({ name: "", state: "", lat: pos.coords.latitude, lon: pos.coords.longitude }); },
+      () => { setLoading(false); showToast("Couldn't get your location. Try a city or ZIP instead."); },
       { timeout: 10000, maximumAge: 600000 }
     );
   }
 
-  function onUnit() {
-    state.unit = state.unit === "F" ? "C" : "F";
-    save(STORE_UNIT, state.unit);
-    $("unit").textContent = `°${state.unit}`;
-    renderWeather();
-  }
-
   // ---------- boot ----------
   function init() {
-    $("unit").textContent = `°${state.unit}`;
-    renderMapBase();
-    renderIslands();
-    renderFavorites();
+    renderUnit();
+    renderSaved();
+    QUICK_PICKS.forEach((p) => $("quickPicks").appendChild(makeChip(p)));
     $("search").addEventListener("submit", onSearch);
     $("locate").addEventListener("click", onLocate);
-    $("unit").addEventListener("click", onUnit);
     $("fav").addEventListener("click", toggleFavorite);
+    document.querySelectorAll(".unit-btn").forEach((b) => b.addEventListener("click", () => {
+      state.unit = b.dataset.unit;
+      save(STORE_UNIT, state.unit);
+      renderUnit();
+      renderWeather();
+    }));
     document.addEventListener("click", (e) => { if (!e.target.closest(".search")) $("suggestions").hidden = true; });
 
     const last = load(STORE_LAST, null);
     if (last && typeof last.lat === "number") sailTo(last);
-    else moveShip({ lat: 36, lon: -123.5 }); // waiting off the west coast
   }
 
   init();

@@ -1,17 +1,17 @@
-# ⛵ Sky Voyage
+# ☁️ Sky Voyage
 
-A fun, pirate-adventure weather app for the United States. Sail your ship across a cartoon map of the US, where every city is an island, and let **Gale the Gull**, your navigator, read the skies for you.
+A bright, friendly weather app for the United States with a "floating islands above the clouds" theme. Every city is a sky island, and the whole sky changes with the weather.
 
 **Live site:** https://herreragerman313.github.io/sky-voyage-weather/
 
 ## Features
 - 🔍 Search by ZIP code or "City, ST", or use your current location
-- 🗺️ Animated cartoon US map: your ship sails to each port you pick
-- 🌡️ Current conditions, next 24 hours, and a 7-day forecast
-- 🏴‍☠️ Severe weather alerts shown as **WANTED** bounty posters
-- 💰 Treasure Map: save favorite cities (stored in your browser)
-- 📜 Captain's Log: a daily tip (umbrella, sunscreen, jacket...)
-- 🌦️ The whole sky changes with the weather: sun, rain, snow, storms with lightning, fog, night, sunset
+- 🌡️ A big, clear current-conditions card with today's high and low
+- 🕊️ Sky report: a one-line summary with the most useful tip for today
+- ⚠️ National Weather Service alerts, with full details on tap
+- ⏱️ Next 24 hours and a 7-day forecast with temperature range bars
+- ☁️ Saved islands: keep favorite cities one tap away (stored in your browser)
+- 🌦️ Background sky that matches the weather: sun, clouds, rain, snow, storms, fog, night, sunset
 - °F by default with a °C toggle; works on phones
 
 ## Data sources (all free, no API keys)
@@ -29,7 +29,7 @@ python3 -m http.server 8000
 
 ## Files
 - `index.html`: page layout
-- `styles.css`: the bright cartoon look and weather animations
-- `app.js`: location search, NWS requests, map, and rendering
+- `styles.css`: the sky theme, layout, and weather animations
+- `app.js`: location search, NWS requests, and rendering
 
-Sky Voyage is an original fan-made project inspired by classic pirate-adventure energy. It uses no characters, names, or art from any existing series.
+Sky Voyage is an original project. It uses no characters, names, or art from any existing series.

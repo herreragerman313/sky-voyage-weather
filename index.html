@@ -3,128 +3,149 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sky Voyage ⛵ Weather for Bold Captains</title>
-  <meta name="description" content="A pirate-adventure weather app for the United States, powered by the National Weather Service." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛵</text></svg>" />
+  <title>Sky Voyage · US Weather Above the Clouds</title>
+  <meta name="description" content="A bright, friendly weather app for the United States, powered by the National Weather Service." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☁️</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-mood="sunny">
   <div class="sky" aria-hidden="true">
     <div class="sun"></div>
-    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div>
     <div class="precip"></div>
   </div>
 
   <header class="topbar">
-    <h1 class="logo">Sky <span>Voyage</span></h1>
-    <form id="search" class="search" autocomplete="off">
-      <input id="query" type="text" placeholder="ZIP or city, e.g. 90210 or Austin, TX" aria-label="ZIP code or city" />
-      <button type="submit" class="btn btn-red">Set Sail!</button>
-      <button type="button" id="locate" class="btn btn-blue" title="Use my location">📍</button>
+    <a class="logo" href="./" aria-label="Sky Voyage home">
+      <span class="logo-mark">☁️</span>
+      <span>Sky Voyage</span>
+    </a>
+    <form id="search" class="search" autocomplete="off" role="search">
+      <span class="search-icon" aria-hidden="true">🔍</span>
+      <input id="query" type="text" placeholder="Search a US city or ZIP code" aria-label="City or ZIP code" />
+      <button type="button" id="locate" class="icon-btn" title="Use my location" aria-label="Use my location">📍</button>
+      <button type="submit" class="go-btn">Go</button>
       <ul id="suggestions" class="suggestions" hidden></ul>
     </form>
-    <button id="unit" class="btn btn-gold unit" aria-label="Toggle temperature unit">°F</button>
+    <div class="unit-toggle" role="group" aria-label="Temperature unit">
+      <button type="button" data-unit="F" class="unit-btn">°F</button>
+      <button type="button" data-unit="C" class="unit-btn">°C</button>
+    </div>
   </header>
 
-  <main>
-    <section class="voyage card">
-      <svg id="map" viewBox="0 0 960 560" role="img" aria-label="Cartoon map of the United States">
-        <defs>
-          <pattern id="waves" width="60" height="30" patternUnits="userSpaceOnUse">
-            <path d="M0 15 q15 -10 30 0 t30 0" fill="none" stroke="#ffffff55" stroke-width="3" />
-          </pattern>
-        </defs>
-        <rect width="960" height="560" fill="#1fb6ff" />
-        <rect width="960" height="560" fill="url(#waves)" class="sea-waves" />
-        <path id="land" class="land" d="" />
-        <g id="islands"></g>
-        <g id="ship" class="ship">
-          <g class="bob">
-            <path d="M-26 0 L26 0 L18 14 L-18 14 Z" fill="#8b4513" stroke="#2b1600" stroke-width="3" />
-            <line x1="0" y1="0" x2="0" y2="-40" stroke="#2b1600" stroke-width="4" />
-            <path d="M2 -38 L2 -6 L24 -10 Z" fill="#fff" stroke="#2b1600" stroke-width="3" />
-            <path d="M-2 -36 L-2 -8 L-20 -12 Z" fill="#ff4d4d" stroke="#2b1600" stroke-width="3" />
-            <path d="M0 -40 L14 -45 L0 -50 Z" fill="#ffd23f" stroke="#2b1600" stroke-width="2" />
-          </g>
-        </g>
-      </svg>
-      <p class="map-caption" id="mapCaption">Pick a port to begin yer voyage!</p>
-    </section>
+  <nav class="saved" id="saved" aria-label="Saved places" hidden>
+    <span class="saved-label">Saved islands</span>
+    <div class="chips" id="savedList"></div>
+  </nav>
 
-    <section class="navigator card">
-      <svg class="gull" viewBox="0 0 120 120" aria-hidden="true">
-        <ellipse cx="60" cy="72" rx="34" ry="30" fill="#fff" stroke="#1d1d3a" stroke-width="4" />
-        <circle cx="60" cy="40" r="24" fill="#fff" stroke="#1d1d3a" stroke-width="4" />
-        <path d="M78 42 L104 48 L78 54 Z" fill="#ffb627" stroke="#1d1d3a" stroke-width="3" />
-        <circle cx="66" cy="36" r="5" fill="#1d1d3a" /><circle cx="67.5" cy="34.5" r="1.6" fill="#fff" />
-        <path d="M36 26 Q60 2 84 26 Z" fill="#1d1d3a" />
-        <path d="M30 26 L90 26" stroke="#1d1d3a" stroke-width="5" stroke-linecap="round" />
-        <path d="M54 12 l3 6 l6 1 l-5 4 l1 6 l-5 -3 l-5 3 l1 -6 l-5 -4 l6 -1 z" fill="#ffd23f" />
-        <path d="M30 70 Q10 60 14 88 Q30 82 36 80" fill="#d9e4f0" stroke="#1d1d3a" stroke-width="4" />
-        <path d="M40 54 Q60 66 80 54" fill="none" stroke="#ff4d4d" stroke-width="6" stroke-linecap="round" />
-      </svg>
-      <div class="bubble">
-        <strong>Gale the Gull, Navigator</strong>
-        <p id="gullSays">Ahoy, Captain! Tell me where we're sailin' and I'll read the skies for ye.</p>
+  <main id="main">
+    <!-- Welcome (before any search) -->
+    <section class="welcome card" id="welcome">
+      <div class="welcome-text">
+        <h1>Weather from above the clouds</h1>
+        <p>Every US city is a floating island in the sky. Search a city or ZIP code, or tap 📍 to see the weather where you are.</p>
+        <div class="chips" id="quickPicks"></div>
+      </div>
+      <div class="island-wrap" aria-hidden="true">
+        <svg class="island" viewBox="0 0 240 220"><use href="#islandArt" /></svg>
       </div>
     </section>
 
-    <section id="bounties" class="bounties" hidden></section>
-
-    <section class="now card" id="now" hidden>
-      <div class="now-head">
-        <div>
-          <h2 id="placeName">Somewhere</h2>
-          <p id="updated" class="muted"></p>
+    <!-- Current conditions -->
+    <section class="hero card" id="hero" hidden>
+      <div class="hero-main">
+        <div class="hero-top">
+          <div>
+            <h1 id="placeName">Somewhere</h1>
+            <p class="sub" id="localTime"></p>
+          </div>
+          <button id="fav" class="save-btn" aria-pressed="false">☆ Save</button>
         </div>
-        <button id="fav" class="btn btn-gold" title="Add to Treasure Map">🗺️ Bury on Map</button>
-      </div>
-      <div class="now-body">
-        <div class="big-icon" id="nowIcon">☀️</div>
-        <div>
-          <div class="big-temp" id="nowTemp">--°</div>
-          <div class="now-desc" id="nowDesc"></div>
+        <div class="now">
+          <div class="now-icon" id="nowIcon">☀️</div>
+          <div class="now-temp" id="nowTemp">--°</div>
         </div>
-        <ul class="stats">
-          <li><span>💨 Wind</span><b id="nowWind">--</b></li>
-          <li><span>💧 Humidity</span><b id="nowHum">--</b></li>
-          <li><span>☔ Rain chance</span><b id="nowPop">--</b></li>
-          <li><span>🌡️ Today</span><b id="nowHiLo">--</b></li>
-        </ul>
+        <p class="now-desc" id="nowDesc"></p>
+        <p class="hilo" id="nowHiLo"></p>
       </div>
-      <div class="log">
-        <span class="log-title">📜 Captain's Log</span>
-        <p id="captainsLog"></p>
+      <div class="hero-art" aria-hidden="true">
+        <svg class="island" viewBox="0 0 240 220"><use href="#islandArt" /></svg>
+      </div>
+      <div class="sky-report">
+        <span class="report-icon" aria-hidden="true">🕊️</span>
+        <div>
+          <strong>Sky report</strong>
+          <p id="skyReport"></p>
+        </div>
       </div>
     </section>
 
+    <!-- Alerts -->
+    <section id="alerts" class="alerts" hidden aria-live="polite"></section>
+
+    <!-- Details -->
+    <section class="details" id="details" hidden>
+      <div class="tile"><span class="tile-label">💨 Wind</span><span class="tile-value" id="nowWind">--</span></div>
+      <div class="tile"><span class="tile-label">💧 Humidity</span><span class="tile-value" id="nowHum">--</span></div>
+      <div class="tile"><span class="tile-label">☔ Chance of rain</span><span class="tile-value" id="nowPop">--</span></div>
+      <div class="tile"><span class="tile-label">🌡️ Dew point</span><span class="tile-value" id="nowDew">--</span></div>
+    </section>
+
+    <!-- Hourly -->
     <section class="card" id="hourlyCard" hidden>
-      <h3 class="section-title">⏳ Next 24 Hours</h3>
+      <h2 class="section-title">Next 24 hours</h2>
       <div class="hourly" id="hourly"></div>
     </section>
 
+    <!-- Daily -->
     <section class="card" id="dailyCard" hidden>
-      <h3 class="section-title">🧭 7-Day Voyage</h3>
+      <h2 class="section-title">7-day forecast</h2>
       <div class="daily" id="daily"></div>
-    </section>
-
-    <section class="card treasure">
-      <h3 class="section-title">🏴‍☠️ Treasure Map</h3>
-      <p class="muted" id="favEmpty">No buried treasure yet. Bury a port on the map to save it here.</p>
-      <div class="fav-list" id="favList"></div>
     </section>
   </main>
 
   <footer>
-    Weather data from the <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a>.
-    Sky Voyage is an original fan-made adventure. US locations only.
+    Forecasts and alerts from the <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a>. US locations only.
   </footer>
 
-  <div id="loading" class="loading" hidden><div class="wheel">☸️</div><p>Charting the skies...</p></div>
-  <div id="toast" class="toast" hidden></div>
+  <div id="loading" class="loading" hidden><div class="spinner"></div><p>Checking the skies…</p></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- Floating sky island illustration, reused above -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#c9a27a" /><stop offset="1" stop-color="#8f6a4c" />
+      </linearGradient>
+      <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8be37a" /><stop offset="1" stop-color="#4fbf63" />
+      </linearGradient>
+      <g id="islandArt">
+        <ellipse cx="120" cy="206" rx="70" ry="8" fill="#1b4b8a" opacity=".12" />
+        <path d="M40 112 Q120 96 200 112 L176 140 L150 178 L128 196 L110 182 L88 160 L64 138 Z" fill="url(#rock)" />
+        <path d="M88 160 L110 182 L128 196 L118 170 Z M150 178 L140 150 L176 140 Z" fill="#7a5a40" opacity=".55" />
+        <path d="M34 112 Q120 88 206 112 Q206 124 190 124 Q120 112 50 124 Q34 124 34 112 Z" fill="url(#grass)" />
+        <!-- little temple -->
+        <rect x="128" y="76" width="44" height="30" rx="3" fill="#fff6e6" />
+        <path d="M122 78 L150 60 L178 78 Z" fill="#ffb84d" />
+        <rect x="134" y="84" width="6" height="22" fill="#f2dfbf" /><rect x="160" y="84" width="6" height="22" fill="#f2dfbf" />
+        <rect x="146" y="90" width="8" height="16" rx="4" fill="#5aa0e6" />
+        <!-- tree -->
+        <rect x="74" y="80" width="6" height="28" rx="3" fill="#8f6a4c" />
+        <circle cx="77" cy="72" r="18" fill="#5cc96b" /><circle cx="64" cy="80" r="11" fill="#4fbf63" /><circle cx="90" cy="80" r="11" fill="#4fbf63" />
+        <!-- waterfall -->
+        <path d="M104 118 Q106 150 100 186" stroke="#bfe6ff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9" />
+        <!-- clouds hugging the island -->
+        <g fill="#fff">
+          <circle cx="40" cy="124" r="16" /><circle cx="60" cy="130" r="14" /><circle cx="22" cy="132" r="11" />
+          <circle cx="196" cy="128" r="15" /><circle cx="214" cy="134" r="11" /><circle cx="178" cy="134" r="11" />
+        </g>
+      </g>
+    </defs>
+  </svg>
 
   <script src="app.js"></script>
 </body>
